@@ -1,4 +1,0 @@
-charge_limit=100
-fan_mode=2
-rgb_brightness=2
-rgb_mode=0
