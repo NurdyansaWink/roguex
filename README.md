@@ -100,7 +100,16 @@ sudo ./install.sh
 
 ### ASUS Linux Tools (Required)
 
-Install `asusctl` and optionally `supergfxctl` from [asus-linux.org](https://asus-linux.org)
+RogueX relies on `asusctl` for advanced features like **Anime Matrix**, **Custom Fan Curves**, and **RGB Modes**.
+Basic features (Fan Profiles, Charge Limit) *may* work without it, but it is **highly recommended**.
+
+1. **Install asusctl & supergfxctl**: Follow the guide at [asus-linux.org](https://asus-linux.org/guides/arch-guide/)
+2. **Enable Services**:
+   ```bash
+   sudo systemctl enable --now asusd
+   # If using supergfxctl:
+   sudo systemctl enable --now supergfxd
+   ```
 
 ### Post-Installation (Optional)
 
