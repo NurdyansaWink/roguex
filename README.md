@@ -124,9 +124,28 @@ roguex --battery       # Display battery stats
 
 ## 📸 Screenshots
 
-<p align="center">
-  <img src="../docs/screenshot.png" alt="RogueX Screenshot" width="600"/>
-</p>
+<table>
+  <tr>
+    <td align="center"><b>Dashboard</b></td>
+    <td align="center"><b>Display</b></td>
+    <td align="center"><b>Lighting</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/dashboard.png" width="280"/></td>
+    <td><img src="docs/screenshots/display.png" width="280"/></td>
+    <td><img src="docs/screenshots/lighting.png" width="280"/></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Tools</b></td>
+    <td align="center"><b>Settings</b></td>
+    <td align="center"><b>About</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/tools.png" width="280"/></td>
+    <td><img src="docs/screenshots/settings.png" width="280"/></td>
+    <td><img src="docs/screenshots/about.png" width="280"/></td>
+  </tr>
+</table>
 
 ---
 
