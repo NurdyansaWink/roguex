@@ -41,6 +41,19 @@ MainWindow::MainWindow()
   m_Notebook.append_page(m_PageDashboard, "🏠 Dashboard");
   m_PageDashboard.set_border_width(10);
 
+  // --- System Info Section ---
+  std::string distro =
+      SystemCmd::execute("cat /etc/os-release | grep PRETTY_NAME | cut -d'\"' "
+                         "-f2 2>/dev/null || echo 'Linux'");
+  std::string kernel =
+      SystemCmd::execute("uname -r 2>/dev/null || echo 'Unknown'");
+  distro.erase(std::remove(distro.begin(), distro.end(), '\n'), distro.end());
+  kernel.erase(std::remove(kernel.begin(), kernel.end(), '\n'), kernel.end());
+  m_LabelSystemInfo.set_markup("<span size='small' foreground='gray'>🐧 " +
+                               distro + " | Kernel: " + kernel + "</span>");
+  m_LabelSystemInfo.set_halign(Gtk::ALIGN_CENTER);
+  m_PageDashboard.pack_start(m_LabelSystemInfo, Gtk::PACK_SHRINK);
+
   // --- Performance Mode Section ---
   m_FrameMode.set_label("Performance Mode");
   m_FrameMode.add(m_ModeBox);

@@ -24,6 +24,7 @@ protected:
 
   // Logic Pages
   Gtk::Box m_PageDashboard;
+  Gtk::Label m_LabelSystemInfo; // Linux distro and kernel version
   Gtk::Box m_PageDisplay;
   Gtk::Box m_PageLighting;
   // KB Brightness
