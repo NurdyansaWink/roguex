@@ -89,10 +89,11 @@ void SystemCmd::setAnimeRogLogo() {
 bool SystemCmd::setRefreshRate(int hz) {
   // Run in thread to avoid freezing UI
   std::thread([hz]() {
-    // 1. Get default display name
+    // 1. Get default display name and current mode
     std::string display;
+    std::string mode;
     try {
-      // Helper to just run get output
+      // Get display name
       std::array<char, 128> buffer;
       std::string result;
       std::unique_ptr<FILE, decltype(&pclose)> pipe(
@@ -107,16 +108,29 @@ bool SystemCmd::setRefreshRate(int hz) {
           result.pop_back();
         display = result;
       }
+
+      // Get current resolution/mode
+      result = "";
+      std::unique_ptr<FILE, decltype(&pclose)> pipe2(
+          popen("xrandr | grep '*' | awk '{print $1}' | head -n 1", "r"),
+          pclose);
+      if (pipe2) {
+        while (fgets(buffer.data(), buffer.size(), pipe2.get()) != nullptr) {
+          result += buffer.data();
+        }
+        if (!result.empty() && result.back() == '\n')
+          result.pop_back();
+        mode = result;
+      }
     } catch (...) {
     }
 
-    if (display.empty())
+    if (display.empty() || mode.empty())
       return;
 
-    // 2. Set rate for specific display
-    // Note: Avoiding --mode 1920x1080 to keep current resolution
-    std::string cmd =
-        "xrandr --output " + display + " --rate " + std::to_string(hz);
+    // 2. Set rate with mode for proper switching
+    std::string cmd = "xrandr --output " + display + " --mode " + mode +
+                      " --rate " + std::to_string(hz);
 
     try {
       system(cmd.c_str());
