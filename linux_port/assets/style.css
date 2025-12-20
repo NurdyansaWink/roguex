@@ -1,0 +1,90 @@
+/* Notebook Styling */
+notebook {
+    background-color: #1a1a1a;
+}
+
+notebook>header {
+    background-color: #2d2d2d;
+    border-bottom: 2px solid #5a5a5a;
+}
+
+notebook tab {
+    background-color: #2d2d2d;
+    color: #dddddd;
+    padding: 8px 15px;
+    border: none;
+    margin: 2px;
+    border-radius: 4px;
+}
+
+notebook tab:checked {
+    background-color: #ff3c28;
+    color: #ffffff;
+    font-weight: bold;
+}
+
+/* Card Styling for Frames */
+frame {
+    border: none;
+    background-color: #212121;
+    /* Card Background */
+    border-radius: 8px;
+    padding: 15px;
+    margin: 5px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+}
+
+frame>border {
+    border: none;
+}
+
+frame>label {
+    background-color: #212121;
+    color: #ff3c28;
+    /* ROG Red */
+    font-weight: bold;
+    padding-bottom: 5px;
+}
+
+/* General Widgets */
+button {
+    background-image: none;
+    background-color: #333333;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 15px;
+    margin: 2px;
+    font-weight: bold;
+}
+
+button:hover {
+    background-color: #444444;
+}
+
+button:active {
+    background-color: #ff3c28;
+    /* ROG Red Click */
+    color: #ffffff;
+}
+
+combobox {
+    background-color: #333333;
+    color: #ffffff;
+    border-radius: 4px;
+    padding: 4px;
+}
+
+scale trough {
+    background-color: #444444;
+    border-radius: 4px;
+}
+
+scale highlight {
+    background-color: #ff3c28;
+    border-radius: 4px;
+}
+
+label {
+    color: #dddddd;
+}

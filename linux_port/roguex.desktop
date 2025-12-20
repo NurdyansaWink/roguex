@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=RogueX
+Comment=Control Center for ROG Laptops (Linux)
+Exec=roguex
+Icon=roguex
+Terminal=false
+Type=Application
+Categories=Utility;Settings;System;
+Keywords=Asus;ROG;Control;Fan;RGB;
+StartupNotify=false
