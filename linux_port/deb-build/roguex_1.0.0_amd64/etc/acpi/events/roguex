@@ -1,0 +1,2 @@
+event=asus-nb-wmi.*
+action=/usr/local/bin/roguex-acpi.sh %e

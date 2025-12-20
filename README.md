@@ -70,23 +70,37 @@
 
 ## 📥 Installation
 
-### Quick Install (Ubuntu/Debian)
+### Option 1: Download .deb Package (Recommended)
 
 ```bash
-# 1. Install ASUS Linux tools (if not already installed)
-# See: https://asus-linux.org/guides/arch-guide/
+# Download the latest .deb package
+wget https://github.com/NurdyansaWink/roguex/raw/main/roguex_1.0.0_amd64.deb
 
-# 2. Install build dependencies
+# Install
+sudo dpkg -i roguex_1.0.0_amd64.deb
+
+# Fix any missing dependencies
+sudo apt install -f
+```
+
+### Option 2: Build from Source
+
+```bash
+# 1. Install build dependencies
 sudo apt update
 sudo apt install build-essential libgtkmm-3.0-dev git
 
-# 3. Clone repository
+# 2. Clone repository
 git clone https://github.com/NurdyansaWink/roguex.git
 cd roguex/linux_port
 
-# 4. Compile and install
+# 3. Compile and install
 sudo ./install.sh
 ```
+
+### ASUS Linux Tools (Required)
+
+Install `asusctl` and optionally `supergfxctl` from [asus-linux.org](https://asus-linux.org)
 
 ### Post-Installation (Optional)
 

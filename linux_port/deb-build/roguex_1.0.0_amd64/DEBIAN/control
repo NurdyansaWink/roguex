@@ -1,0 +1,14 @@
+Package: roguex
+Version: 1.0.0
+Section: utils
+Priority: optional
+Architecture: amd64
+Depends: libgtkmm-3.0-1v5
+Recommends: asusctl, supergfxctl, acpid
+Maintainer: Nurdyansa <nurdyansa@gmail.com>
+Homepage: https://github.com/NurdyansaWink/roguex
+Description: Control Center for ASUS ROG Laptops on Linux
+ RogueX is a lightweight GTK3 utility designed to manage
+ your ASUS ROG laptop's hardware features on Linux.
+ Features: Fan profiles, GPU switching, keyboard backlight,
+ battery management, refresh rate control, Fn key support.

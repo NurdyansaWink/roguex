@@ -1,0 +1,10 @@
+# ASUS G-Helper Permissions
+# Allow writing to keyboard backlight brightness
+ACTION=="add|change", SUBSYSTEM=="leds", KERNEL=="*:kbd_backlight", RUN+="/bin/chmod 0666 /sys/class/leds/%k/brightness"
+
+# Allow writing to WMI controls (Fan, RGB Mode)
+# Using broad match for asus-nb-wmi to capture platform device
+ACTION=="add|change", SUBSYSTEM=="platform", DRIVER=="asus-nb-wmi", RUN+="/bin/chmod 0666 /sys/devices/platform/asus-nb-wmi/throttle_thermal_policy /sys/devices/platform/asus-nb-wmi/kbd_rgb_mode"
+
+# Allow writing to Battery Charge Limit
+ACTION=="add|change", SUBSYSTEM=="power_supply", KERNEL=="BAT?", RUN+="/bin/chmod 0666 /sys/class/power_supply/%k/charge_control_end_threshold"
