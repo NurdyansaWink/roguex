@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/ROGueX.png" alt="RogueX Logo" width="200"/>
+  <img src="linux_port/assets/ROGueX.png" alt="RogueX Logo" width="200"/>
 </p>
 
 <h1 align="center">RogueX</h1>
