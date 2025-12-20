@@ -224,11 +224,11 @@ void SystemCmd::setGPUMode(const std::string &mode) {
 }
 
 std::string SystemCmd::checkGitHubRelease(const std::string &currentVersion) {
-  // Check GitHub API for latest release
-  // Replace with actual repo URL when available
+  // Check GitHub API for latest release using correct repo
   std::string cmd =
-      "curl -s 'https://api.github.com/repos/nurdyansa/roguex/releases/latest' "
-      "2>/dev/null | grep -Po '\"tag_name\": *\"\\K[^\"]*' || echo 'unknown'";
+      "curl -s "
+      "'https://api.github.com/repos/NurdyansaWink/roguex/releases/latest' "
+      "2>/dev/null | grep -Po '\"tag_name\": *\"\\K[^\"]*' || echo ''";
   std::string latestVersion = execute(cmd);
 
   // Clean up version string
@@ -239,35 +239,57 @@ std::string SystemCmd::checkGitHubRelease(const std::string &currentVersion) {
       std::remove(latestVersion.begin(), latestVersion.end(), 'v'),
       latestVersion.end());
 
-  if (latestVersion.empty() || latestVersion == "unknown") {
-    return "Unable to check for updates. Check internet connection.";
+  // If no release found, check commits instead
+  if (latestVersion.empty()) {
+    // Try git pull to check for updates
+    std::string gitCheck =
+        execute("cd /home/$(whoami)/roguex 2>/dev/null && git fetch origin "
+                "main --dry-run 2>&1 || echo 'no_repo'");
+
+    if (gitCheck.find("no_repo") != std::string::npos) {
+      return "Current version: v" + currentVersion +
+             "\n\nTo update, run:\ngit clone "
+             "https://github.com/NurdyansaWink/roguex.git\ncd "
+             "roguex/linux_port\nsudo ./install.sh";
+    } else if (gitCheck.empty()) {
+      return "You have the latest version: v" + currentVersion;
+    } else {
+      return "Updates available! Run:\ncd ~/roguex && git pull\ncd linux_port "
+             "&& sudo ./install.sh";
+    }
   }
 
   // Simple version comparison (assumes semver)
   if (latestVersion > currentVersion) {
-    return "New version available: v" + latestVersion + " (current: v" +
-           currentVersion + ")";
+    return "New version available: v" + latestVersion + "\n(Current: v" +
+           currentVersion +
+           ")\n\nTo update:\ncd ~/roguex && git pull\ncd linux_port && sudo "
+           "./install.sh";
   } else {
     return "You have the latest version: v" + currentVersion;
   }
 }
 
 bool SystemCmd::downloadAndInstallUpdate(const std::string &downloadUrl) {
-  // Download to temp location
-  std::string tempPath = "/tmp/roguex_update";
-  std::string cmd = "curl -L -o " + tempPath + " '" + downloadUrl + "' 2>&1";
+  // Git-based update
+  std::string cmd =
+      "cd /home/$(whoami)/roguex 2>/dev/null && git pull origin main 2>&1";
   std::string result = execute(cmd);
 
-  if (result.find("error") != std::string::npos) {
-    notify("RogueX Update", "Download failed: " + result);
+  if (result.find("error") != std::string::npos ||
+      result.find("fatal") != std::string::npos) {
+    notify("RogueX Update",
+           "Update failed. Please update manually:\ncd ~/roguex && git "
+           "pull\ncd linux_port && sudo ./install.sh");
     return false;
   }
 
-  // Make executable and move to install location (requires pkexec)
-  cmd = "pkexec bash -c 'chmod +x " + tempPath + " && mv " + tempPath +
-        " /usr/local/bin/roguex'";
-  result = execute(cmd);
+  if (result.find("Already up to date") != std::string::npos) {
+    notify("RogueX", "Already up to date!");
+    return true;
+  }
 
-  notify("RogueX Update", "Update installed! Please restart RogueX.");
+  notify("RogueX Update", "Source updated! Please recompile:\ncd "
+                          "~/roguex/linux_port && sudo ./install.sh");
   return true;
 }
