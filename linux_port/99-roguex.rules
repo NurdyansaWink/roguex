@@ -1,10 +1,23 @@
-# ASUS G-Helper Permissions
-# Allow writing to keyboard backlight brightness
+# RogueX v2.1.0 Full Standalone Hardware Permissions (Zero asusd/asusctl required)
+
+# Keyboard backlight brightness
 ACTION=="add|change", SUBSYSTEM=="leds", KERNEL=="*:kbd_backlight", RUN+="/bin/chmod 0666 /sys/class/leds/%k/brightness"
 
-# Allow writing to WMI controls (Fan, RGB Mode)
-# Using broad match for asus-nb-wmi to capture platform device
-ACTION=="add|change", SUBSYSTEM=="platform", DRIVER=="asus-nb-wmi", RUN+="/bin/chmod 0666 /sys/devices/platform/asus-nb-wmi/throttle_thermal_policy /sys/devices/platform/asus-nb-wmi/kbd_rgb_mode"
+# ASUS WMI controls (Fan mode, legacy RGB mode) and ACPI platform_profile
+ACTION=="add|change", SUBSYSTEM=="platform", DRIVER=="asus-nb-wmi", RUN+="/bin/sh -c 'chmod 0666 /sys/devices/platform/asus-nb-wmi/throttle_thermal_policy /sys/devices/platform/asus-nb-wmi/kbd_rgb_mode /sys/firmware/acpi/platform_profile 2>/dev/null || true'"
 
-# Allow writing to Battery Charge Limit
+# Native kernel hwmon custom fan curves (asus_custom_fan_curve)
+ACTION=="add|change", SUBSYSTEM=="hwmon", ATTR{name}=="asus_custom_fan_curve", RUN+="/bin/sh -c 'chmod 0666 /sys/class/hwmon/%k/pwm*_enable /sys/class/hwmon/%k/pwm*_auto_point* 2>/dev/null || true'"
+
+# Battery charge limit
 ACTION=="add|change", SUBSYSTEM=="power_supply", KERNEL=="BAT?", RUN+="/bin/chmod 0666 /sys/class/power_supply/%k/charge_control_end_threshold"
+
+# Internal panel backlight & CPU turbo boost
+ACTION=="add|change", SUBSYSTEM=="backlight", RUN+="/bin/chmod 0666 /sys/class/backlight/%k/brightness"
+ACTION=="add|change", SUBSYSTEM=="cpu", KERNEL=="cpu0", RUN+="/bin/sh -c 'chmod 0666 /sys/devices/system/cpu/cpufreq/boost /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null || true'"
+
+# Native USB HID Keyboard Aura RGB (ASUS VID 0x0B05, Report ID 0x5D)
+ACTION=="add|change", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0b05", MODE="0666", TAG+="uaccess"
+
+# Native USB AniMe Matrix controller (0x0B05:0x193B) via hidraw or usbfs
+ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="0b05", ATTR{idProduct}=="193b", MODE="0666", TAG+="uaccess"

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=RogueX Control Center
+Comment=ASUS ROG Hardware Control Center (Minimized Tray + Hardware Restore)
+Exec=/usr/local/bin/roguex --minimized
+Icon=roguex
+Terminal=false
+X-GNOME-Autostart-enabled=true
