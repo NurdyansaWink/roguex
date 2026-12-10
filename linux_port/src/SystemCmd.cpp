@@ -348,6 +348,96 @@ std::string SystemCmd::getRefreshRate() {
   return "? Hz";
 }
 
+namespace {
+
+// Resolves the exact XRandR Mode XID (e.g. "0x5b") for (output, WxH, targetHz).
+// Why: Panels like GA401II (LM140LF-1F01) expose TWO 1920x1080@60.00 modes:
+//   0x58 (335.38 MHz, vtotal=2564 synthesized FreeSync stretched-vblank)
+//   0x5b (167.69 MHz, vtotal=1282 hardware EDID 60Hz)
+// Muffin deduplicates (WxH, rate) and keeps ONLY the last entry (0x5b), while
+// `xrandr --mode 1920x1080 --rate 60` picks the first (0x58), causing Muffin
+// `is_current_mode_known` failure (`this._monitor is undefined` screen freeze).
+// Selecting the lowest-pixel-clock (and last on tie) XID avoids the freeze.
+std::string resolveExactModeXid(const std::string &targetOutput,
+                                const std::string &targetRes, int targetHz) {
+  int exitCode = -1;
+  std::string raw = SystemCmd::execArgv({"xrandr", "--verbose"}, &exitCode);
+  if (exitCode != 0 || raw.empty())
+    return "";
+
+  std::istringstream iss(raw);
+  std::string line;
+  bool inTargetOutput = false;
+
+  struct Candidate {
+    std::string xid;
+    double mhz = 1e9;
+    int rateRounded = 0;
+  };
+  Candidate currentCand;
+  bool haveModeHeader = false;
+  std::vector<Candidate> matches;
+
+  std::regex hdrRe(R"(^\s+(\d+x\d+)\s+\((0x[0-9a-fA-F]+)\)\s+([0-9.]+)MHz)");
+  std::regex vclkRe(R"(^\s+v:.*clock\s+([0-9.]+)Hz)");
+
+  while (std::getline(iss, line)) {
+    if (!line.empty() && line[0] != ' ' && line[0] != '\t') {
+      std::istringstream ls(line);
+      std::string outName, state;
+      ls >> outName >> state;
+      inTargetOutput = (outName == targetOutput && state == "connected");
+      haveModeHeader = false;
+      continue;
+    }
+    if (!inTargetOutput)
+      continue;
+
+    std::smatch m;
+    if (std::regex_search(line, m, hdrRe)) {
+      if (m[1].str() == targetRes) {
+        currentCand.xid = m[2].str();
+        try {
+          currentCand.mhz = std::stod(m[3].str());
+        } catch (...) {
+          currentCand.mhz = 1e9;
+        }
+        haveModeHeader = true;
+      } else {
+        haveModeHeader = false;
+      }
+      continue;
+    }
+
+    if (haveModeHeader && std::regex_search(line, m, vclkRe)) {
+      try {
+        int r = static_cast<int>(std::round(std::stod(m[1].str())));
+        if (r == targetHz) {
+          currentCand.rateRounded = r;
+          matches.push_back(currentCand);
+        }
+      } catch (...) {
+      }
+      haveModeHeader = false;
+    }
+  }
+
+  if (matches.empty())
+    return "";
+
+  // Prefer hardware EDID mode with lowest pixel clock MHz; break ties by taking
+  // the last duplicate entry (matches Muffin MetaMonitor deduplication order).
+  const Candidate *best = &matches.front();
+  for (const auto &c : matches) {
+    if (c.mhz <= best->mhz + 0.05) {
+      best = &c;
+    }
+  }
+  return best->xid;
+}
+
+} // namespace
+
 bool SystemCmd::setRefreshRate(int hz) {
   std::string display, mode, activeRate;
   std::vector<int> rates;
@@ -363,6 +453,15 @@ bool SystemCmd::setRefreshRate(int hz) {
         closest = r;
     }
     hz = closest;
+  }
+
+  // Skip no-op xrandr call if target refresh rate is already active
+  if (activeRate == std::to_string(hz) + "Hz")
+    return true;
+
+  std::string exactXid = resolveExactModeXid(display, mode, hz);
+  if (!exactXid.empty()) {
+    return spawnArgvDetached({"xrandr", "--output", display, "--mode", exactXid});
   }
 
   return spawnArgvDetached({"xrandr", "--output", display, "--mode", mode,

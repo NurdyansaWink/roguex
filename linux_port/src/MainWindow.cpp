@@ -1648,10 +1648,14 @@ void MainWindow::build_page_system() {
     autoBody->pack_start(*row, Gtk::PACK_SHRINK);
   };
 
-  addSwitchRow("Auto-Optimize Power Transitions",
-               "Switch to 60Hz/Silent on battery and Max Hz/Balanced on AC (5s "
-               "delay, runs in tray)",
+  addSwitchRow("Auto-Switch Power Profile (AC / Battery)",
+               "Switch to Silent on battery and Balanced on AC without touching "
+               "display refresh rate (5s delay, zero X11 freeze)",
                m_SwitchAutoOptimize, &MainWindow::on_switch_auto_optimize);
+  addSwitchRow("Auto-Switch Refresh Rate (60Hz on Battery)",
+               "Optional: also switch panel to hardware EDID 60Hz on battery "
+               "(keep OFF on AMD Renoir TearFree setups)",
+               m_SwitchAutoHz, &MainWindow::on_switch_auto_hz);
   addSwitchRow("Auto Game Mode",
                "Switch to Turbo when Steam, Lutris, Heroic, Dota 2, or CS2 is "
                "running",
@@ -1832,11 +1836,8 @@ bool MainWindow::on_telemetry_timer() {
   // Power transition logic runs even while minimized to tray
   if (bat.onAC != m_IsPlugged) {
     m_IsPlugged = bat.onAC;
-    if (m_SwitchAutoOptimize.get_active()) {
+    if (m_SwitchAutoOptimize.get_active() || m_SwitchAutoHz.get_active()) {
       m_OptimizeTimer.disconnect();
-      SystemCmd::notify("RogueX Auto-Optimize",
-                        bat.onAC ? "AC connected: optimizing in 5s..."
-                                 : "On battery: optimizing in 5s...");
       m_OptimizeTimer = Glib::signal_timeout().connect(
           sigc::mem_fun(*this, &MainWindow::on_optimize_timer), 5000);
     }
@@ -1952,22 +1953,47 @@ bool MainWindow::on_telemetry_timer() {
 }
 
 bool MainWindow::on_optimize_timer() {
+  std::vector<std::string> applied;
+
   if (m_IsPlugged) {
-    int maxHz = SystemCmd::getMaxRefreshRate();
-    SystemCmd::setRefreshRate(maxHz);
-    m_CachedRefreshRate = std::to_string(maxHz) + "Hz";
-    SystemCmd::setPlatformProfile(0);
-    set_active_mode_button(0);
-    set_active_rate_button(maxHz);
-    SystemCmd::notify("RogueX Auto-Optimize",
-                      "AC: " + std::to_string(maxHz) + "Hz + Balanced");
+    if (m_SwitchAutoOptimize.get_active()) {
+      // Avoid redundant daemon write if asusd already switched to Balanced (0)
+      if (AsusWMI::getFanMode() != 0)
+        SystemCmd::setPlatformProfile(0);
+      set_active_mode_button(0);
+      applied.push_back("Balanced");
+    }
+    if (m_SwitchAutoHz.get_active()) {
+      int maxHz = SystemCmd::getMaxRefreshRate();
+      SystemCmd::setRefreshRate(maxHz);
+      m_CachedRefreshRate = std::to_string(maxHz) + "Hz";
+      set_active_rate_button(maxHz);
+      applied.push_back(m_CachedRefreshRate);
+    }
+    if (!applied.empty()) {
+      std::string msg = "AC: " + applied[0] +
+                        (applied.size() > 1 ? " + " + applied[1] : "");
+      SystemCmd::notify("RogueX Power Transition", msg);
+    }
   } else {
-    SystemCmd::setRefreshRate(60);
-    m_CachedRefreshRate = "60Hz";
-    SystemCmd::setPlatformProfile(2);
-    set_active_mode_button(2);
-    set_active_rate_button(60);
-    SystemCmd::notify("RogueX Auto-Optimize", "Battery: 60Hz + Silent");
+    if (m_SwitchAutoOptimize.get_active()) {
+      // Avoid redundant daemon write if asusd already switched to Silent (2)
+      if (AsusWMI::getFanMode() != 2)
+        SystemCmd::setPlatformProfile(2);
+      set_active_mode_button(2);
+      applied.push_back("Silent");
+    }
+    if (m_SwitchAutoHz.get_active()) {
+      SystemCmd::setRefreshRate(60);
+      m_CachedRefreshRate = "60Hz";
+      set_active_rate_button(60);
+      applied.push_back("60Hz (EDID)");
+    }
+    if (!applied.empty()) {
+      std::string msg = "Battery: " + applied[0] +
+                        (applied.size() > 1 ? " + " + applied[1] : "");
+      SystemCmd::notify("RogueX Power Transition", msg);
+    }
   }
   return false;
 }
@@ -2004,6 +2030,14 @@ bool MainWindow::on_switch_auto_optimize(bool state) {
     return false;
   Config::save("auto_optimize", state ? "1" : "0");
   m_SwitchAutoOptimize.set_state(state);
+  return true;
+}
+
+bool MainWindow::on_switch_auto_hz(bool state) {
+  if (m_LoadingUI)
+    return false;
+  Config::save("auto_optimize_hz", state ? "1" : "0");
+  m_SwitchAutoHz.set_state(state);
   return true;
 }
 
@@ -2295,6 +2329,7 @@ void MainWindow::load_settings() {
 
   m_SwitchAutoGameMode.set_active(Config::getBool("auto_gamemode", false));
   m_SwitchAutoOptimize.set_active(Config::getBool("auto_optimize", false));
+  m_SwitchAutoHz.set_active(Config::getBool("auto_optimize_hz", false));
   std::string autoPath = autostartDesktopPath();
   m_SwitchAutostart.set_active(!autoPath.empty() && fs::exists(autoPath));
   m_SwitchRestoreBoot.set_active(Config::getBool("restore_on_boot", true));

@@ -9,8 +9,9 @@ ACTION=="add|change", SUBSYSTEM=="platform", DRIVER=="asus-nb-wmi", RUN+="/bin/s
 # Native kernel hwmon custom fan curves (asus_custom_fan_curve)
 ACTION=="add|change", SUBSYSTEM=="hwmon", ATTR{name}=="asus_custom_fan_curve", RUN+="/bin/sh -c 'chmod 0666 /sys/class/hwmon/%k/pwm*_enable /sys/class/hwmon/%k/pwm*_auto_point* 2>/dev/null || true'"
 
-# Battery charge limit
+# Battery charge limit & AMD Renoir (1002:1636) runtime PM freeze guard on AC/Battery transitions
 ACTION=="add|change", SUBSYSTEM=="power_supply", KERNEL=="BAT?", RUN+="/bin/chmod 0666 /sys/class/power_supply/%k/charge_control_end_threshold"
+ACTION=="add|change", SUBSYSTEM=="power_supply", RUN+="/bin/sh -c 'for d in /sys/bus/pci/devices/*; do if [ \"$(cat $d/vendor 2>/dev/null)\" = 0x1002 ] && [ \"$(cat $d/device 2>/dev/null)\" = 0x1636 ]; then echo on > $d/power/control; fi; done 2>/dev/null || true'"
 
 # Internal panel backlight & CPU turbo boost
 ACTION=="add|change", SUBSYSTEM=="backlight", RUN+="/bin/chmod 0666 /sys/class/backlight/%k/brightness"

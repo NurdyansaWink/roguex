@@ -107,6 +107,7 @@ protected:
   void on_button_shortcuts_clicked();
   bool on_switch_auto_gamemode(bool state);
   bool on_switch_auto_optimize(bool state);
+  bool on_switch_auto_hz(bool state);
   bool on_switch_autostart(bool state);
   bool on_switch_restore_boot(bool state);
   bool on_switch_restore_anime(bool state);
@@ -120,7 +121,7 @@ protected:
   void apply_startup_restore();
   void update_oneshot_button_style();
 
-  static constexpr const char *APP_VERSION = "2.1.2";
+  static constexpr const char *APP_VERSION = "2.1.3";
 
   // State
   std::shared_ptr<std::atomic<bool>> m_Alive;
@@ -246,6 +247,7 @@ protected:
   Gtk::ScrolledWindow m_ScrollSystem;
   Gtk::Box m_PageSystem;
   Gtk::Switch m_SwitchAutoOptimize;
+  Gtk::Switch m_SwitchAutoHz;
   Gtk::Switch m_SwitchAutoGameMode;
   Gtk::Switch m_SwitchAutostart;
   Gtk::Switch m_SwitchRestoreBoot;
