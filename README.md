@@ -6,7 +6,7 @@
 
 Native C++17 / GTK3 hardware control center for ASUS ROG laptops on Linux.
 
-RogueX v2.1.1 operates in **Full Standalone (Auto-Hybrid)** mode: every core feature runs directly against Linux kernel interfaces (`asus-nb-wmi`, `hwmon`, `/dev/hidraw*`, and `usbfs`) with **zero `asusd` or `asusctl` installation required**. If `asusd` is already running on a machine, RogueX automatically cooperates via `asusctl` to avoid USB contention.
+RogueX v2.1.2 operates in **Full Standalone (Auto-Hybrid)** mode: every core feature runs directly against Linux kernel interfaces (`asus-nb-wmi`, `hwmon`, `/dev/hidraw*`, and `usbfs`) with **zero `asusd` or `asusctl` installation required**. If `asusd` is already running on a machine, RogueX automatically cooperates via `asusctl` to avoid USB contention.
 
 ## Screenshots
 
@@ -68,12 +68,14 @@ flowchart LR
 
 Measured on **ASUS ROG Zephyrus G14 GA401II** (Ryzen 7 4800HS, GTX 1650 Ti, Linux Mint 22.3, Kernel `6.8.0-124-generic`, X11 Cinnamon):
 
-| Workload | Legacy Polling | RogueX v2.1.1 |
+| Workload | Legacy Polling | RogueX v2.1.2 |
 |---|---|---|
 | Display refresh rate check in 2.5s telemetry loop | `2x xrandr --query` (`15.4 ms` + X11 RandR probe stutter) | `0x` (cached via `xrandr --current`) |
-| Auto Game Mode 6-process check | `6x pgrep -x` (`~234 ms` blocking) | Native `/proc/*/comm` scan (`11.5 ms`, `0` forks) |
+| Auto Game Mode 6-process check | `6x pgrep -x` (`~234 ms` blocking) | Native `/proc/*/comm` (`11.5 ms`, `0` forks; timer disconnected when OFF) |
 | NVIDIA dGPU temperature polling | Sync `nvidia-smi` (`42 ms` blocking every 2.5s) | Async worker every `~7.5s` (visible & dGPU active only) |
-| Idle CPU usage while hidden in System Tray (3s delta) | Continuous polling + 5 subprocesses | `0.0 ms` (`0.00%` CPU), `0` subprocesses |
+| Overview / System page steady-state CPU (4s delta) | `0.50%` CPU | `0.25%` CPU (`75.9 MB` RSS) |
+| AniMe Matrix live preview CPU (Lighting page, 4s delta) | `9.50%` CPU (`~1,400` Cairo fills/frame @ 120ms) | `4.00%` CPU (cached offscreen backdrop + 3 batched fills @ 180ms; `0%` off-page) |
+| Idle CPU & RAM while hidden in System Tray (4s delta) | Continuous polling + 5 subprocesses | `0.00%` CPU (`0.0 ms`), `54.0 MB` RSS, `0` subprocesses |
 
 ## Requirements
 
@@ -87,7 +89,7 @@ Measured on **ASUS ROG Zephyrus G14 GA401II** (Ryzen 7 4800HS, GTX 1650 Ti, Linu
 ### Option 1: Debian / Ubuntu / Linux Mint / Pop!_OS Package
 
 ```bash
-sudo apt install ./roguex_2.1.1_amd64.deb
+sudo apt install ./roguex_2.1.2_amd64.deb
 ```
 
 The package automatically installs:
