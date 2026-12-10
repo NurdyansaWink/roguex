@@ -6,7 +6,7 @@
 
 Native C++17 / GTK3 hardware control center for ASUS ROG laptops on Linux.
 
-RogueX v2.1.2 operates in **Full Standalone (Auto-Hybrid)** mode: every core feature runs directly against Linux kernel interfaces (`asus-nb-wmi`, `hwmon`, `/dev/hidraw*`, and `usbfs`) with **zero `asusd` or `asusctl` installation required**. If `asusd` is already running on a machine, RogueX automatically cooperates via `asusctl` to avoid USB contention.
+RogueX v2.1.3 operates in **Full Standalone (Auto-Hybrid)** mode: every core feature runs directly against Linux kernel interfaces (`asus-nb-wmi`, `hwmon`, `/dev/hidraw*`, and `usbfs`) with **zero `asusd` or `asusctl` installation required**. If `asusd` is already running on a machine, RogueX automatically cooperates via `asusctl` to avoid USB contention.
 
 ## Screenshots
 
@@ -68,7 +68,7 @@ flowchart LR
 
 Measured on **ASUS ROG Zephyrus G14 GA401II** (Ryzen 7 4800HS, GTX 1650 Ti, Linux Mint 22.3, Kernel `6.8.0-124-generic`, X11 Cinnamon):
 
-| Workload | Legacy Polling | RogueX v2.1.2 |
+| Workload | Legacy Polling | RogueX v2.1.3 |
 |---|---|---|
 | Display refresh rate check in 2.5s telemetry loop | `2x xrandr --query` (`15.4 ms` + X11 RandR probe stutter) | `0x` (cached via `xrandr --current`) |
 | Auto Game Mode 6-process check | `6x pgrep -x` (`~234 ms` blocking) | Native `/proc/*/comm` (`11.5 ms`, `0` forks; timer disconnected when OFF) |
@@ -89,7 +89,7 @@ Measured on **ASUS ROG Zephyrus G14 GA401II** (Ryzen 7 4800HS, GTX 1650 Ti, Linu
 ### Option 1: Debian / Ubuntu / Linux Mint / Pop!_OS Package
 
 ```bash
-sudo apt install ./roguex_2.1.2_amd64.deb
+sudo apt install ./roguex_2.1.3_amd64.deb
 ```
 
 The package automatically installs:
