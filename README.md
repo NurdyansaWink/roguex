@@ -1,8 +1,41 @@
+<p align="center">
+  <img src="linux_port/assets/ROGueX.png" alt="RogueX Logo" width="140"/>
+</p>
+
 # RogueX
 
 Native C++17 / GTK3 hardware control center for ASUS ROG laptops on Linux.
 
 RogueX v2.1.1 operates in **Full Standalone (Auto-Hybrid)** mode: every core feature runs directly against Linux kernel interfaces (`asus-nb-wmi`, `hwmon`, `/dev/hidraw*`, and `usbfs`) with **zero `asusd` or `asusctl` installation required**. If `asusd` is already running on a machine, RogueX automatically cooperates via `asusctl` to avoid USB contention.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><b>Overview (Dark)</b></td>
+    <td align="center"><b>Overview (Light)</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/v2_overview_dark.png" alt="RogueX Overview Dark Mode" width="460"/></td>
+    <td><img src="docs/screenshots/v2_overview_light.png" alt="RogueX Overview Light Mode" width="460"/></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Fan &amp; Thermal (Interactive Cairo Curve)</b></td>
+    <td align="center"><b>Lighting &amp; AniMe Matrix Studio</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/v2_thermal_dark.png" alt="RogueX Fan and Thermal Curve" width="460"/></td>
+    <td><img src="docs/screenshots/v2_lighting_dark.png" alt="RogueX Lighting and AniMe Matrix Studio" width="460"/></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Display &amp; GPU Switcher</b></td>
+    <td align="center"><b>System, Autostart &amp; Backend Diagnostics</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/v2_display_light.png" alt="RogueX Display and GPU" width="460"/></td>
+    <td><img src="docs/screenshots/v2_system_light.png" alt="RogueX System and Settings" width="460"/></td>
+  </tr>
+</table>
 
 ## Architecture
 
