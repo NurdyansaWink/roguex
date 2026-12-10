@@ -6,7 +6,7 @@ if [ "$EUID" -ne 0 ]; then
     exit 1
 fi
 
-echo "Compiling RogueX v2.1.1 (Full Standalone / Auto-Hybrid)..."
+echo "Compiling RogueX v2.1.2 (Full Standalone / Auto-Hybrid)..."
 make clean && make -j"$(nproc)"
 
 echo "Installing binary..."
@@ -57,4 +57,4 @@ for hw in /sys/class/hwmon/hwmon*; do
     fi
 done
 
-echo "RogueX v2.1.1 installed successfully (zero asusd/asusctl required)."
+echo "RogueX v2.1.2 installed successfully (zero asusd/asusctl required)."

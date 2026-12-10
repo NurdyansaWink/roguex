@@ -6,3 +6,5 @@ Exec=/usr/local/bin/roguex --minimized
 Icon=roguex
 Terminal=false
 X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=5
+X-MATE-Autostart-Delay=5

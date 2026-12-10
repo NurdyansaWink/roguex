@@ -143,16 +143,12 @@ MainWindow::MainWindow(const std::string &themeOverride,
   on_telemetry_timer();
   refresh_cache_sizes_async();
 
-  m_TelemetryTimer = Glib::signal_timeout().connect(
-      sigc::mem_fun(*this, &MainWindow::on_telemetry_timer), 2500);
-  m_GameModeTimer = Glib::signal_timeout().connect(
-      sigc::mem_fun(*this, &MainWindow::on_gamemode_timer), 5000);
-  m_PreviewTimer = Glib::signal_timeout().connect(
-      sigc::mem_fun(*this, &MainWindow::on_anime_preview_timer), 120);
-
   show_all_children();
   // Gtk::Stack only switches to realized/visible children, so select page after show_all_children()
   switch_page(initialPage);
+  signal_show().connect([this]() { sync_timers(); });
+  signal_hide().connect([this]() { sync_timers(); });
+  sync_timers();
 }
 
 MainWindow::~MainWindow() {
@@ -364,6 +360,7 @@ void MainWindow::switch_page(const std::string &name) {
   setNav(m_NavDisplay, target == "display");
   setNav(m_NavLighting, target == "lighting");
   setNav(m_NavSystem, target == "system");
+  sync_timers();
 }
 
 void MainWindow::on_combo_theme_changed() {
@@ -1123,6 +1120,7 @@ void MainWindow::build_page_lighting() {
   m_EntryScrollText.signal_changed().connect([this]() {
     m_PreviewOffset = 0;
     update_anime_preview();
+    sync_timers();
   });
 
   m_BtnSaveFavorite =
@@ -1147,6 +1145,7 @@ void MainWindow::build_page_lighting() {
   m_ComboTextMode.signal_changed().connect([this]() {
     m_PreviewOffset = 0;
     update_anime_preview();
+    sync_timers();
   });
 
   m_ComboScrollSpeed.append("Slow");
@@ -1403,6 +1402,7 @@ void MainWindow::on_button_toggle_preview_clicked() {
     }
   }
   update_anime_preview();
+  sync_timers();
 }
 
 bool MainWindow::on_switch_anime_display(bool state) {
@@ -1481,6 +1481,7 @@ void MainWindow::on_combo_favorites_changed() {
   m_EntryScrollText.set_text(chosen);
   m_PreviewOffset = 0;
   update_anime_preview();
+  sync_timers();
 }
 
 void MainWindow::on_button_apply_text_clicked() {
@@ -1656,11 +1657,15 @@ void MainWindow::build_page_system() {
                "running",
                m_SwitchAutoGameMode, &MainWindow::on_switch_auto_gamemode);
   addSwitchRow("Start Minimized on Login",
-               "Autostart RogueX in system tray (~/.config/autostart/roguex.desktop)",
+               "Autostart RogueX in system tray after 5s Cinnamon delay "
+               "(~/.config/autostart/roguex.desktop)",
                m_SwitchAutostart, &MainWindow::on_switch_autostart);
   addSwitchRow("Restore Hardware State on Startup",
                "Re-apply saved charge limit, fan mode/curve, and Aura RGB on boot",
                m_SwitchRestoreBoot, &MainWindow::on_switch_restore_boot);
+  addSwitchRow("Restore AniMe Matrix on Login",
+               "Automatically resume saved AniMe Matrix text when autostarted",
+               m_SwitchRestoreAnime, &MainWindow::on_switch_restore_anime);
 
   DaemonStatus ds = SystemCmd::getDaemonStatus();
   m_LabelBackendDiag.set_text(
@@ -2002,11 +2007,52 @@ bool MainWindow::on_switch_auto_optimize(bool state) {
   return true;
 }
 
+void MainWindow::sync_timers() {
+  bool activeVisible = is_visible() && !m_IsIconified && !m_StartMinimized;
+  // Once user shows window after --minimized launch, clear initial flag
+  if (is_visible() && !m_IsIconified) {
+    m_StartMinimized = false;
+    activeVisible = true;
+  }
+
+  // Adaptive telemetry interval: 2.5s while visible, 8s while hidden in tray
+  int desiredTelemetryMs = activeVisible ? 2500 : 8000;
+  if (m_TelemetryIntervalMs != desiredTelemetryMs || !m_TelemetryTimer.connected()) {
+    m_TelemetryTimer.disconnect();
+    m_TelemetryIntervalMs = desiredTelemetryMs;
+    m_TelemetryTimer = Glib::signal_timeout().connect(
+        sigc::mem_fun(*this, &MainWindow::on_telemetry_timer),
+        static_cast<unsigned int>(desiredTelemetryMs));
+  }
+
+  // Connect Game Mode polling ONLY when enabled (0 wakeups when OFF)
+  bool wantGameMode = m_SwitchAutoGameMode.get_active();
+  if (wantGameMode && !m_GameModeTimer.connected()) {
+    m_GameModeTimer = Glib::signal_timeout().connect(
+        sigc::mem_fun(*this, &MainWindow::on_gamemode_timer), 5000);
+  } else if (!wantGameMode && m_GameModeTimer.connected()) {
+    m_GameModeTimer.disconnect();
+  }
+
+  // Connect AniMe preview timer ONLY while Lighting scrolling preview is visible
+  bool wantPreview = activeVisible && m_ActivePage == "lighting" &&
+                     !m_PreviewPaused &&
+                     m_ComboTextMode.get_active_row_number() == 0 &&
+                     !m_EntryScrollText.get_text().empty();
+  if (wantPreview && !m_PreviewTimer.connected()) {
+    m_PreviewTimer = Glib::signal_timeout().connect(
+        sigc::mem_fun(*this, &MainWindow::on_anime_preview_timer), 180);
+  } else if (!wantPreview && m_PreviewTimer.connected()) {
+    m_PreviewTimer.disconnect();
+  }
+}
+
 bool MainWindow::on_switch_auto_gamemode(bool state) {
   if (m_LoadingUI)
     return false;
   Config::save("auto_gamemode", state ? "1" : "0");
   m_SwitchAutoGameMode.set_state(state);
+  sync_timers();
   return true;
 }
 
@@ -2029,7 +2075,9 @@ bool MainWindow::on_switch_autostart(bool state) {
           << "Exec=/usr/local/bin/roguex --minimized\n"
           << "Icon=roguex\n"
           << "Terminal=false\n"
-          << "X-GNOME-Autostart-enabled=true\n";
+          << "X-GNOME-Autostart-enabled=true\n"
+          << "X-GNOME-Autostart-Delay=5\n"
+          << "X-MATE-Autostart-Delay=5\n";
       out.flush();
     }
   } else {
@@ -2037,6 +2085,11 @@ bool MainWindow::on_switch_autostart(bool state) {
   }
   Config::save("autostart_enabled", state ? "1" : "0");
   m_SwitchAutostart.set_state(state);
+  if (m_TrayAutostartItem && m_TrayAutostartItem->get_active() != state) {
+    m_LoadingUI = true;
+    m_TrayAutostartItem->set_active(state);
+    m_LoadingUI = false;
+  }
   return true;
 }
 
@@ -2045,6 +2098,14 @@ bool MainWindow::on_switch_restore_boot(bool state) {
     return false;
   Config::save("restore_on_boot", state ? "1" : "0");
   m_SwitchRestoreBoot.set_state(state);
+  return true;
+}
+
+bool MainWindow::on_switch_restore_anime(bool state) {
+  if (m_LoadingUI)
+    return false;
+  Config::save("anime_restore_on_boot", state ? "1" : "0");
+  m_SwitchRestoreAnime.set_state(state);
   return true;
 }
 
@@ -2084,6 +2145,16 @@ void MainWindow::apply_startup_restore() {
   std::string rgbColor = Config::get("rgb_color", "e11d48");
   if (!rgbName.empty() && !SystemCmd::useAsusdBackend()) {
     SystemCmd::setAuraMode(rgbName, rgbColor);
+  }
+
+  if (m_AnimeSupported && Config::getBool("anime_restore_on_boot", true)) {
+    std::string scrollText = Config::get("scroll_text");
+    if (!scrollText.empty() && !SystemCmd::isAnimePlaybackRunning()) {
+      int speedIdx = std::clamp(Config::getInt("scroll_speed", 1), 0, 2);
+      bool staticMode = Config::getBool("anime_text_static", false);
+      bool largeFont = Config::getBool("anime_text_large", true);
+      SystemCmd::playAnimeText(scrollText, speedIdx, staticMode, largeFont);
+    }
   }
 }
 
@@ -2227,6 +2298,8 @@ void MainWindow::load_settings() {
   std::string autoPath = autostartDesktopPath();
   m_SwitchAutostart.set_active(!autoPath.empty() && fs::exists(autoPath));
   m_SwitchRestoreBoot.set_active(Config::getBool("restore_on_boot", true));
+  m_SwitchRestoreAnime.set_active(
+      Config::getBool("anime_restore_on_boot", true));
 
   std::string scrollText = Config::get("scroll_text");
   if (!scrollText.empty())
@@ -2295,6 +2368,20 @@ void MainWindow::init_tray() {
   miTurbo->signal_activate().connect(
       sigc::mem_fun(*this, &MainWindow::on_button_turbo_clicked));
 
+  auto *miSepAuto = Gtk::manage(new Gtk::SeparatorMenuItem());
+  m_TrayAutostartItem =
+      Gtk::manage(new Gtk::CheckMenuItem("Start Minimized on Login"));
+  m_TrayAutostartItem->set_active(m_SwitchAutostart.get_active());
+  m_TrayAutostartItem->signal_toggled().connect([this]() {
+    if (m_LoadingUI)
+      return;
+    bool active = m_TrayAutostartItem->get_active();
+    m_LoadingUI = true;
+    m_SwitchAutostart.set_active(active);
+    m_LoadingUI = false;
+    on_switch_autostart(active);
+  });
+
   auto *miSep2 = Gtk::manage(new Gtk::SeparatorMenuItem());
   auto *miQuitKeep =
       Gtk::manage(new Gtk::MenuItem("Quit RogueX (Keep AniMe Running)"));
@@ -2309,6 +2396,8 @@ void MainWindow::init_tray() {
   m_TrayMenu.append(*miSilent);
   m_TrayMenu.append(*miBalanced);
   m_TrayMenu.append(*miTurbo);
+  m_TrayMenu.append(*miSepAuto);
+  m_TrayMenu.append(*m_TrayAutostartItem);
   m_TrayMenu.append(*miSep2);
   m_TrayMenu.append(*miQuitKeep);
   m_TrayMenu.append(*miQuitStop);
@@ -2317,6 +2406,7 @@ void MainWindow::init_tray() {
 
 void MainWindow::hide_to_tray() {
   hide();
+  sync_timers();
   if (!m_ShownTrayNotice) {
     m_ShownTrayNotice = true;
     SystemCmd::notify(
@@ -2329,11 +2419,13 @@ void MainWindow::hide_to_tray() {
 void MainWindow::on_status_icon_activate() {
   if (is_visible() && !m_IsIconified) {
     hide();
+    sync_timers();
   } else {
     deiconify();
     present();
     m_TelemetryTick = 0;
     on_telemetry_timer();
+    sync_timers();
   }
 }
 
@@ -2351,6 +2443,7 @@ void MainWindow::on_tray_quit(bool stopAnime) {
 
 bool MainWindow::on_window_state_event(GdkEventWindowState *event) {
   m_IsIconified = (event->new_window_state & GDK_WINDOW_STATE_ICONIFIED) != 0;
+  sync_timers();
   if (!m_IsIconified && is_visible()) {
     on_telemetry_timer();
   }

@@ -478,13 +478,21 @@ void AnimePreviewCanvas::setPreviewParams(const std::string &text,
   queue_draw();
 }
 
-bool AnimePreviewCanvas::on_draw(const Cairo::RefPtr<Cairo::Context> &cr) {
-  double w = static_cast<double>(get_allocated_width());
-  double h = static_cast<double>(get_allocated_height());
+void AnimePreviewCanvas::ensureBackdropCache(int w, int h) {
+  if (m_BackdropCache && m_CacheW == w && m_CacheH == h)
+    return;
 
-  // Machined anodized-aluminum G14 lid bezel
-  drawRoundedRect(cr, 0.5, 0.5, w - 1.0, h - 1.0, 12.0);
-  auto bg = Cairo::LinearGradient::create(0, 0, w, h);
+  m_CacheW = w;
+  m_CacheH = h;
+  m_BackdropCache = Cairo::ImageSurface::create(Cairo::FORMAT_ARGB32, w, h);
+  auto cr = Cairo::Context::create(m_BackdropCache);
+
+  double dw = static_cast<double>(w);
+  double dh = static_cast<double>(h);
+
+  // Machined anodized-aluminum G14 lid bezel (pre-rendered once per resize)
+  drawRoundedRect(cr, 0.5, 0.5, dw - 1.0, dh - 1.0, 12.0);
+  auto bg = Cairo::LinearGradient::create(0, 0, dw, dh);
   bg->add_color_stop_rgb(0.0, 0.075, 0.082, 0.106);
   bg->add_color_stop_rgb(1.0, 0.047, 0.055, 0.071);
   cr->set_source(bg);
@@ -493,52 +501,99 @@ bool AnimePreviewCanvas::on_draw(const Cairo::RefPtr<Cairo::Context> &cr) {
   cr->set_line_width(1.2);
   cr->stroke();
 
-  // Render exact 74x36 grid scaled and centered inside bezel
+  constexpr int kGridW = AnimeTextRenderer::WIDTH;
+  constexpr int kGridH = AnimeTextRenderer::HEIGHT;
+  double cell = std::min((dw - 28.0) / kGridW, (dh - 24.0) / kGridH);
+  double ox = (dw - cell * kGridW) / 2.0;
+  double oy = (dh - cell * kGridH) / 2.0;
+  double rDot = cell * 0.26;
+
+  // Batch all ~1,200 unlit GA401 diagonal LEDs into a single Cairo fill
+  cr->begin_new_path();
+  for (int y = 0; y < kGridH; ++y) {
+    for (int x = 0; x < kGridW; ++x) {
+      if (!AnimeTextRenderer::isGA401ActiveLed(x, y))
+        continue;
+      double cx = ox + (x + 0.5) * cell;
+      double cy = oy + (y + 0.5) * cell;
+      cr->begin_new_sub_path();
+      cr->arc(cx, cy, rDot, 0, 2.0 * 3.1415926535);
+    }
+  }
+  cr->set_source_rgba(0.45, 0.48, 0.56, 0.32);
+  cr->fill();
+}
+
+bool AnimePreviewCanvas::on_draw(const Cairo::RefPtr<Cairo::Context> &cr) {
+  int iw = std::max(1, get_allocated_width());
+  int ih = std::max(1, get_allocated_height());
+  ensureBackdropCache(iw, ih);
+
+  // Fast blit of cached bezel + unlit LED matrix (< 0.1 ms)
+  cr->set_source(m_BackdropCache, 0.0, 0.0);
+  cr->paint();
+
+  double w = static_cast<double>(iw);
+  double h = static_cast<double>(ih);
   constexpr int kGridW = AnimeTextRenderer::WIDTH;
   constexpr int kGridH = AnimeTextRenderer::HEIGHT;
   double cell = std::min((w - 28.0) / kGridW, (h - 24.0) / kGridH);
-  double gridW = cell * kGridW;
-  double gridH = cell * kGridH;
-  double ox = (w - gridW) / 2.0;
-  double oy = (h - gridH) / 2.0;
+  double ox = (w - cell * kGridW) / 2.0;
+  double oy = (h - cell * kGridH) / 2.0;
 
-  // Use AnimeTextRenderer preview buffer at scale=2 to read exact lit cells
-  auto rgb = AnimeTextRenderer::renderPreviewRgb(m_Text, m_LargeFont,
-                                                 m_StaticMode, 2, m_OffsetPx);
-  int bufW = kGridW * 2;
+  if (!m_Text.empty()) {
+    auto rgb = AnimeTextRenderer::renderPreviewRgb(m_Text, m_LargeFont,
+                                                   m_StaticMode, 2, m_OffsetPx);
+    int bufW = kGridW * 2;
+    std::vector<std::pair<double, double>> litPts;
+    std::vector<std::pair<double, double>> clipPts;
+    litPts.reserve(256);
+    clipPts.reserve(64);
 
-  for (int y = 0; y < kGridH; ++y) {
-    for (int x = 0; x < kGridW; ++x) {
-      bool active = AnimeTextRenderer::isGA401ActiveLed(x, y);
-      size_t idx = static_cast<size_t>(((y * 2) * bufW + (x * 2)) * 3);
-      bool lit = (rgb[idx] > 200);
-      bool clipped = (!active && rgb[idx] > 60);
-
-      double cx = ox + (x + 0.5) * cell;
-      double cy = oy + (y + 0.5) * cell;
-
-      if (active && lit) {
-        // Subtle LED glow halo + bright white core
-        cr->begin_new_path();
-        cr->arc(cx, cy, cell * 0.62, 0, 2.0 * 3.1415926535);
-        cr->set_source_rgba(0.95, 0.97, 1.0, 0.24);
-        cr->fill();
-
-        cr->begin_new_path();
-        cr->arc(cx, cy, cell * 0.36, 0, 2.0 * 3.1415926535);
-        cr->set_source_rgb(1.0, 1.0, 1.0);
-        cr->fill();
-      } else if (active) {
-        cr->begin_new_path();
-        cr->arc(cx, cy, cell * 0.26, 0, 2.0 * 3.1415926535);
-        cr->set_source_rgba(0.45, 0.48, 0.56, 0.32);
-        cr->fill();
-      } else if (clipped) {
-        cr->begin_new_path();
-        cr->arc(cx, cy, cell * 0.22, 0, 2.0 * 3.1415926535);
-        cr->set_source_rgba(0.88, 0.15, 0.28, 0.45);
-        cr->fill();
+    for (int y = 0; y < kGridH; ++y) {
+      for (int x = 0; x < kGridW; ++x) {
+        size_t idx = static_cast<size_t>(((y * 2) * bufW + (x * 2)) * 3);
+        uint8_t rVal = rgb[idx];
+        if (rVal <= 60)
+          continue;
+        bool active = AnimeTextRenderer::isGA401ActiveLed(x, y);
+        double cx = ox + (x + 0.5) * cell;
+        double cy = oy + (y + 0.5) * cell;
+        if (active && rVal > 200)
+          litPts.emplace_back(cx, cy);
+        else if (!active)
+          clipPts.emplace_back(cx, cy);
       }
+    }
+
+    if (!litPts.empty()) {
+      // Batched glow halos (1 fill)
+      cr->begin_new_path();
+      for (const auto &pt : litPts) {
+        cr->begin_new_sub_path();
+        cr->arc(pt.first, pt.second, cell * 0.62, 0, 2.0 * 3.1415926535);
+      }
+      cr->set_source_rgba(0.95, 0.97, 1.0, 0.24);
+      cr->fill();
+
+      // Batched bright white LED cores (1 fill)
+      cr->begin_new_path();
+      for (const auto &pt : litPts) {
+        cr->begin_new_sub_path();
+        cr->arc(pt.first, pt.second, cell * 0.36, 0, 2.0 * 3.1415926535);
+      }
+      cr->set_source_rgb(1.0, 1.0, 1.0);
+      cr->fill();
+    }
+
+    if (!clipPts.empty()) {
+      cr->begin_new_path();
+      for (const auto &pt : clipPts) {
+        cr->begin_new_sub_path();
+        cr->arc(pt.first, pt.second, cell * 0.22, 0, 2.0 * 3.1415926535);
+      }
+      cr->set_source_rgba(0.88, 0.15, 0.28, 0.45);
+      cr->fill();
     }
   }
 

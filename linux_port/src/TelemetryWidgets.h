@@ -74,11 +74,16 @@ protected:
   bool on_draw(const Cairo::RefPtr<Cairo::Context> &cr) override;
 
 private:
+  void ensureBackdropCache(int w, int h);
+
   std::string m_Text;
   bool m_LargeFont = true;
   bool m_StaticMode = false;
   int m_OffsetPx = 0;
   bool m_Paused = false;
+  int m_CacheW = 0;
+  int m_CacheH = 0;
+  Cairo::RefPtr<Cairo::ImageSurface> m_BackdropCache;
 };
 
 #endif

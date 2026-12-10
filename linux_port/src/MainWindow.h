@@ -109,8 +109,10 @@ protected:
   bool on_switch_auto_optimize(bool state);
   bool on_switch_autostart(bool state);
   bool on_switch_restore_boot(bool state);
+  bool on_switch_restore_anime(bool state);
   bool on_gamemode_timer();
   bool on_optimize_timer();
+  void sync_timers();
   void on_button_save_profile_clicked();
   void on_button_load_profile_clicked();
 
@@ -118,13 +120,14 @@ protected:
   void apply_startup_restore();
   void update_oneshot_button_style();
 
-  static constexpr const char *APP_VERSION = "2.1.1";
+  static constexpr const char *APP_VERSION = "2.1.2";
 
   // State
   std::shared_ptr<std::atomic<bool>> m_Alive;
   std::atomic<int> m_CachedDgpuTemp{-1};
   std::atomic<bool> m_DgpuPollInFlight{false};
   int m_TelemetryTick = 0;
+  int m_TelemetryIntervalMs = 0;
   std::string m_CachedRefreshRate;
   std::string m_CachedPrimaryDisplay;
   std::string m_CachedGpuMode;
@@ -246,6 +249,7 @@ protected:
   Gtk::Switch m_SwitchAutoGameMode;
   Gtk::Switch m_SwitchAutostart;
   Gtk::Switch m_SwitchRestoreBoot;
+  Gtk::Switch m_SwitchRestoreAnime;
   Gtk::Label m_LabelBackendDiag;
   Gtk::ComboBoxText m_ComboProfiles;
   Gtk::Label m_LabelTrashSize;
@@ -258,6 +262,7 @@ protected:
   // System Tray
   Glib::RefPtr<Gtk::StatusIcon> m_StatusIcon;
   Gtk::Menu m_TrayMenu;
+  Gtk::CheckMenuItem *m_TrayAutostartItem = nullptr;
 };
 
 #endif
