@@ -2,192 +2,262 @@
 #define MAINWINDOW_H
 
 #include "Config.h"
+#include "SystemCmd.h"
+#include "TelemetryWidgets.h"
+#include <array>
+#include <atomic>
 #include <gtkmm.h>
+#include <memory>
+#include <string>
+#include <vector>
 
 class MainWindow : public Gtk::Window {
 public:
-  MainWindow();
-  // virtual ~MainWindow();
+  explicit MainWindow(const std::string &themeOverride = "",
+                      const std::string &initialPage = "overview",
+                      bool startMinimized = false);
+  ~MainWindow() override;
 
 protected:
-  // Signal handlers
+  // Window, Theme & Tray Lifecycle
+  bool on_delete_event(GdkEventAny *any_event) override;
+  bool on_window_state_event(GdkEventWindowState *event) override;
+  void init_tray();
+  void on_status_icon_activate();
+  void on_status_icon_popup(guint button, guint32 activate_time);
+  void on_tray_quit(bool stopAnime);
+  void hide_to_tray();
+  void refresh_cached_display_and_gpu();
+  void poll_dgpu_temp_async();
+  void apply_theme(const std::string &mode); // "auto", "light", "dark"
+  void switch_page(const std::string &name);
+  void on_combo_theme_changed();
+
+  // Page Builders
+  void build_sidebar();
+  void build_page_overview();
+  void build_page_thermal();
+  void build_page_display();
+  void build_page_lighting();
+  void build_page_system();
+
+  // Helpers
+  Gtk::Button *make_icon_button(const std::string &iconName,
+                                const std::string &labelText,
+                                const std::string &cssClass = "btn-subtle");
+  Gtk::Box *make_card(const std::string &title, Gtk::Box *&bodyOut);
+  void set_active_mode_button(int mode);
+  void set_active_rate_button(int activeHz);
+  void set_active_kbd_bri_button(int level);
+  void set_temp_color_class(Gtk::Widget &w, int tempC);
+  std::string resolve_asset(const std::string &filename) const;
+
+  // Overview Handlers
+  void set_performance_mode(int mode, const std::string &label);
   void on_button_silent_clicked();
   void on_button_balanced_clicked();
   void on_button_turbo_clicked();
+  bool on_switch_cpu_boost(bool state);
   void on_slider_charge_limit_changed();
+  bool on_charge_limit_debounce();
+  void on_button_oneshot_charge_clicked();
+  bool on_telemetry_timer();
 
-  // UI Widgets
-  Gtk::Box m_VBox;
+  // Fan & Thermal Handlers
+  void on_combo_curve_preset_changed();
+  void on_button_apply_curve_clicked();
+  void on_button_reset_curve_clicked();
 
-  // Tab Container
-  Gtk::Notebook m_Notebook;
+  // Display & GPU Handlers
+  void on_refresh_rate_clicked(int hz);
+  void on_slider_screen_brightness_changed();
+  bool on_screen_brightness_debounce();
+  void on_combo_gpu_changed();
 
-  // Logic Pages
-  Gtk::Box m_PageDashboard;
-  Gtk::Label m_LabelSystemInfo; // Linux distro and kernel version
-  Gtk::Box m_PageDisplay;
-  Gtk::Box m_PageLighting;
-  // KB Brightness
-  Gtk::Label m_LabelKbdBright;
-  Gtk::Scale m_ScaleKbdBright;
-  void on_kbd_brightness_changed();
+  // Lighting & AniMe Studio Handlers
+  void init_rgb_ui();
+  void on_kbd_bri_clicked(int level);
+  void on_apply_aura_clicked();
+  void on_swatch_clicked(const std::string &hex);
 
-  // Settings Tab
-  Gtk::Box m_PageSettings;
-  Gtk::Label m_LabelGPU; // Keep this
-  // m_ComboGPU and on_combo_gpu_changed moved to logic section to avoid dupes
+  void init_anime_ui();
+  bool on_switch_anime_display(bool state);
+  void on_check_anime_battery_toggled();
+  void on_combo_anime_brightness_changed();
+  void on_button_apply_text_clicked();
+  void on_button_stop_anime_clicked();
+  void on_button_toggle_preview_clicked();
+  void on_button_save_favorite_clicked();
+  void on_combo_favorites_changed();
+  void on_button_play_gallery_clicked();
+  void on_button_anime_image_clicked();
+  void on_button_rog_logo_clicked();
+  void on_button_binary_scroll_clicked();
+  void update_anime_preview();
+  bool on_anime_preview_timer();
+  void set_anime_status(const std::string &msg, bool isError = false);
+  void reload_favorites_combo();
 
-  Gtk::Label
-      m_LabelLimit; // This seems to be a new label, but its purpose is unclear
-                    // from the snippet. Assuming it's related to settings.
-
-  Gtk::Frame m_FrameMode;
-  Gtk::Box m_ModeBox;
-  Gtk::Button m_ButtonSilent;
-  Gtk::Button m_ButtonBalanced;
-  Gtk::Button m_ButtonTurbo;
-  Gtk::Button m_ButtonShortcuts; // Keybinder
-  Gtk::Label m_LabelCurrentMode;
-
-  void on_button_shortcuts_clicked();
-
-  Gtk::Label m_LabelFanCurve;
-  Gtk::ComboBoxText m_ComboFanCurve;
-  void on_combo_fan_curve_changed();
-
-  Gtk::CheckButton m_CheckAutoGameMode;
-  void on_check_auto_gamemode_toggled();
-  bool on_gamemode_timer();
-  int m_PreviousFanMode = -1;
-  bool m_GameModeActive = false;
-
-  Gtk::Frame m_FrameBattery;
-  Gtk::Box m_BatteryBox;
-  Gtk::Label m_LabelChargeLimit;
-  Gtk::Scale m_ScaleChargeLimit;
-  // Tools Tab
-  Gtk::Box m_PageTools;
-  Gtk::Frame m_FrameClean;
-  Gtk::Box m_CleanBox;
-  Gtk::Button m_ButtonCleanTrash;
-  Gtk::Button m_ButtonCleanThumbs;
-  Gtk::Button m_ButtonAptClean;
-  Gtk::Button m_ButtonUpdate; // New Update Button
-
+  // System & Automation Handlers
+  void refresh_cache_sizes_async();
   void on_button_clean_trash_clicked();
   void on_button_clean_thumbs_clicked();
   void on_button_apt_clean_clicked();
-  void on_button_update_clicked();
+  void on_button_check_update_clicked();
+  void on_button_shortcuts_clicked();
+  bool on_switch_auto_gamemode(bool state);
+  bool on_switch_auto_optimize(bool state);
+  bool on_switch_autostart(bool state);
+  bool on_switch_restore_boot(bool state);
+  bool on_gamemode_timer();
+  bool on_optimize_timer();
+  void on_button_save_profile_clicked();
+  void on_button_load_profile_clicked();
 
-  Gtk::Label m_LabelBatteryStats;
-  bool on_battery_timer();
+  void load_settings();
+  void apply_startup_restore();
+  void update_oneshot_button_style();
 
-  // GPU & Display
-  void on_combo_gpu_changed();
-  void on_button_60hz_clicked();
-  void on_button_auto_hz_clicked();
+  static constexpr const char *APP_VERSION = "2.1.1";
 
-  Gtk::Frame m_FrameGPU;
-  Gtk::Box m_GPUBox;
+  // State
+  std::shared_ptr<std::atomic<bool>> m_Alive;
+  std::atomic<int> m_CachedDgpuTemp{-1};
+  std::atomic<bool> m_DgpuPollInFlight{false};
+  int m_TelemetryTick = 0;
+  std::string m_CachedRefreshRate;
+  std::string m_CachedPrimaryDisplay;
+  std::string m_CachedGpuMode;
+
+  bool m_LoadingUI = false;
+  bool m_IsDark = false;
+  bool m_IsPlugged = false;
+  bool m_IsIconified = false;
+  bool m_ShownTrayNotice = false;
+  bool m_StopAnimeOnQuit = false;
+  bool m_GameModeActive = false;
+  bool m_AnimeSupported = false;
+  bool m_AnimeOffByBattery = false;
+  bool m_PreviewPaused = false;
+  bool m_StartMinimized = false;
+  int m_PreviousFanMode = -1;
+  int m_PreviewOffset = 0;
+  std::string m_ActivePage = "overview";
+  std::string m_ThemeOverride;
+  Glib::RefPtr<Gtk::CssProvider> m_CssProvider;
+
+  sigc::connection m_TelemetryTimer;
+  sigc::connection m_GameModeTimer;
+  sigc::connection m_OptimizeTimer;
+  sigc::connection m_ChargeDebounceTimer;
+  sigc::connection m_ScreenBriDebounceTimer;
+  sigc::connection m_PreviewTimer;
+
+  // Root Split Layout
+  Gtk::Box m_RootHBox;
+  Gtk::Box m_SidebarBox;
+  Gtk::Stack m_Stack;
+
+  // Sidebar Widgets
+  Gtk::Button *m_NavOverview = nullptr;
+  Gtk::Button *m_NavThermal = nullptr;
+  Gtk::Button *m_NavDisplay = nullptr;
+  Gtk::Button *m_NavLighting = nullptr;
+  Gtk::Button *m_NavSystem = nullptr;
+  Gtk::Label m_LabelDaemonStatus;
+  Gtk::ComboBoxText m_ComboTheme;
+
+  // Page 1: Overview
+  Gtk::ScrolledWindow m_ScrollOverview;
+  Gtk::Box m_PageOverview;
+  Gtk::Label m_KpiCpuVal, m_KpiCpuMeta;
+  Gtk::Label m_KpiGpuVal, m_KpiGpuMeta;
+  Gtk::Label m_KpiBatVal, m_KpiBatMeta;
+  Gtk::Label m_KpiDispVal, m_KpiDispMeta;
+
+  Gtk::Button *m_BtnSilent = nullptr;
+  Gtk::Button *m_BtnBalanced = nullptr;
+  Gtk::Button *m_BtnTurbo = nullptr;
+  Gtk::Switch m_SwitchCpuBoost;
+  Gtk::Label m_LabelBoostStatus;
+
+  Gtk::ProgressBar m_BarBatHealth;
+  Gtk::Label m_LabelBatDetail;
+  Gtk::Label m_LabelChargeLimit;
+  Gtk::Scale m_ScaleChargeLimit;
+  Gtk::Button *m_BtnOneShot = nullptr;
+
+  // Page 2: Fan & Thermal
+  Gtk::ScrolledWindow m_ScrollThermal;
+  Gtk::Box m_PageThermal;
+  Gtk::Label m_LabelRpmBadge;
+  Gtk::ComboBoxText m_ComboCurveProfile;
+  Gtk::ComboBoxText m_ComboCurveTarget;
+  Gtk::ComboBoxText m_ComboCurvePreset;
+  FanCurveCanvas m_FanCurveCanvas;
+  ThermalSparkline m_ThermalSparkline;
+  Gtk::Label m_LabelCurveStatus;
+
+  // Page 3: Display & GPU
+  Gtk::ScrolledWindow m_ScrollDisplay;
+  Gtk::Box m_PageDisplay;
+  Gtk::Label m_LabelDisplaySubtitle;
+  Gtk::Box m_RateBtnBox;
+  std::vector<std::pair<int, Gtk::Button *>> m_RateButtons;
+  Gtk::Label m_LabelScreenBri;
+  Gtk::Scale m_ScaleScreenBri;
   Gtk::ComboBoxText m_ComboGPU;
   Gtk::Label m_LabelGPUStatus;
+  Gtk::Label m_LabelDgpuPill;
 
-  // Screen Section
-  Gtk::Frame m_FrameScreen;
-  Gtk::Box m_ScreenBox;
-  Gtk::Button m_Button60Hz;
-  Gtk::Button m_ButtonAutoHz;
-
-  // RGB Section
-  void on_combo_rgb_mode_changed();
-  void on_scale_rgb_brightness_changed();
-
-  Gtk::Frame m_FrameRGB;
-  Gtk::Box m_RGBBox;
+  // Page 4: Lighting & AniMe Studio
+  Gtk::ScrolledWindow m_ScrollLighting;
+  Gtk::Box m_PageLighting;
+  std::array<Gtk::Button *, 4> m_KbdBriButtons{};
   Gtk::ComboBoxText m_ComboRGBMode;
-  Gtk::Label m_LabelRGBBrightness;
-  Gtk::Scale m_ScaleRGBBrightness;
+  Gtk::ColorButton m_ColorRGB;
+  Gtk::Button *m_BtnApplyRGB = nullptr;
+
+  Gtk::Switch m_SwitchAnimeDisplay;
+  Gtk::CheckButton m_CheckAnimeBattery;
+  Gtk::ComboBoxText m_ComboAnimeBrightness;
+  AnimePreviewCanvas m_AnimePreview;
+  Gtk::Button *m_BtnTogglePreview = nullptr;
+  Gtk::Entry m_EntryScrollText;
+  Gtk::ComboBoxText m_ComboFavorites;
+  Gtk::Button *m_BtnSaveFavorite = nullptr;
+  Gtk::ComboBoxText m_ComboTextMode;
+  Gtk::ComboBoxText m_ComboScrollSpeed;
+  Gtk::ComboBoxText m_ComboTextSize;
+  Gtk::Button *m_BtnApplyText = nullptr;
+  Gtk::Button *m_BtnStopAnime = nullptr;
+  Gtk::ComboBoxText m_ComboGallery;
+  std::vector<AnimeGalleryItem> m_GalleryItems;
+  Gtk::Button *m_BtnPlayGallery = nullptr;
+  Gtk::Button *m_BtnAnimeImage = nullptr;
+  Gtk::Button *m_BtnRogLogo = nullptr;
+  Gtk::Button *m_BtnBinaryScroll = nullptr;
+  Gtk::Label m_LabelAnimeStatus;
+
+  // Page 5: System
+  Gtk::ScrolledWindow m_ScrollSystem;
+  Gtk::Box m_PageSystem;
+  Gtk::Switch m_SwitchAutoOptimize;
+  Gtk::Switch m_SwitchAutoGameMode;
+  Gtk::Switch m_SwitchAutostart;
+  Gtk::Switch m_SwitchRestoreBoot;
+  Gtk::Label m_LabelBackendDiag;
+  Gtk::ComboBoxText m_ComboProfiles;
+  Gtk::Label m_LabelTrashSize;
+  Gtk::Label m_LabelThumbsSize;
+  Gtk::Button *m_BtnCleanTrash = nullptr;
+  Gtk::Button *m_BtnCleanThumbs = nullptr;
+  Gtk::Button *m_BtnAptClean = nullptr;
+  Gtk::Button *m_BtnCheckUpdate = nullptr;
 
   // System Tray
   Glib::RefPtr<Gtk::StatusIcon> m_StatusIcon;
-  void on_status_icon_activate();
-  bool on_delete_event(GdkEventAny *any_event) override;
-
-  // Auto Game Mode
-  Gtk::Frame m_FrameAuto;
-  Gtk::Box m_AutoBox;
-  Gtk::CheckButton m_CheckAutoOptimize; // New: Safe Auto-Optimize
-
-  bool m_IsPlugged = false; // Track previous state
-  sigc::connection m_OptimizeTimer;
-
-  bool on_optimize_timer(); // The delayed action
-  void on_check_auto_optimize_toggled();
-
-  // Anime Matrix
-  Gtk::Frame m_FrameAnime;
-  Gtk::Box m_AnimeBox;
-  Gtk::CheckButton m_CheckAnime;
-  Gtk::Scale m_ScaleAnime;
-  Gtk::Button m_ButtonAnimeImage; // Choose Image
-  Gtk::Button m_ButtonRogLogo;    // Preset: ROG Logo
-  void on_check_anime_toggled();
-  void on_scale_anime_changed();
-  void on_button_anime_image_clicked();
-  void on_button_rog_logo_clicked();
-
-  // Profiles (Settings Tab)
-  Gtk::Frame m_FrameProfiles;
-  Gtk::Box m_ProfilesBox;
-  Gtk::ComboBoxText m_ComboProfiles;
-  Gtk::Button m_ButtonSaveProfile;
-  Gtk::Button m_ButtonLoadProfile;
-  void on_button_save_profile_clicked();
-  void on_button_load_profile_clicked();
-  void update_profiles_combo();
-
-  // About Tab
-  Gtk::Box m_PageAbout;
-  Gtk::Image m_ImageLogo;
-  Gtk::Label m_LabelTitle;
-  Gtk::Label m_LabelAuthor;
-  Gtk::Label m_LabelEmail;
-  Gtk::Label m_LabelVersion;
-  Gtk::Button m_ButtonCheckUpdate;
-  Gtk::LinkButton m_ButtonPaypal;
-  Gtk::Image m_ImagePaypal;
-  void on_button_check_update_clicked();
-
-  // Branding logos at bottom of tabs
-  Gtk::Image m_BrandDashboard;
-  Gtk::Image m_BrandDisplay;
-  Gtk::Image m_BrandLighting;
-  Gtk::Image m_BrandTools;
-  Gtk::Image m_BrandSettings;
-
-  // Custom Fan Curve Editor
-  Gtk::Frame m_FrameFanCurve;
-  Gtk::Box m_FanCurveBox;
-  Gtk::Scale
-      *m_FanSlider[8]; // 8 temperature points (pointers for dynamic creation)
-  Gtk::Label m_FanLabel[8];
-  Gtk::Button m_ButtonApplyCurve;
-  Gtk::Button m_ButtonResetCurve;
-  void on_button_apply_curve_clicked();
-  void on_button_reset_curve_clicked();
-  int m_FanCurveValues[8] = {30, 35, 40, 50, 60, 70, 80, 100}; // Default fan %
-
-  // Version for auto-update
-  static constexpr const char *APP_VERSION = "1.0.0";
-
-  void update_mode_label();
-
-  void init_rgb_ui();
-  void init_tray();
-  void init_anime_ui();
-  void load_css();
-  void load_settings();
-  void save_settings();
+  Gtk::Menu m_TrayMenu;
 };
 
 #endif

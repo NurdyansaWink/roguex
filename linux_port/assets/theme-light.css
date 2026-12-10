@@ -1,0 +1,256 @@
+/* RogueX v2.0 Light Theme - Swiss Hardware Telemetry */
+window.roguex-window {
+    background-color: #f4f5f7;
+    color: #111827;
+    font-family: "Inter Display", "Inter", "Ubuntu", sans-serif;
+}
+
+.sidebar {
+    background-color: #eaecef;
+    border-right: 1px solid #d8dde6;
+    padding: 14px 10px;
+}
+
+.brand-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #111827;
+}
+
+.brand-sub {
+    font-size: 11px;
+    color: #525b6b;
+}
+
+.nav-btn {
+    background-image: none;
+    background-color: transparent;
+    color: #374151;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 12px;
+    margin: 2px 0;
+    font-weight: 500;
+    box-shadow: none;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+.nav-btn:hover {
+    background-color: #dde1e8;
+    color: #111827;
+}
+
+.nav-btn.nav-active {
+    background-color: #ffffff;
+    color: #d91e36;
+    font-weight: 700;
+    box-shadow: inset 3px 0 0 #d91e36, 0 1px 2px rgba(17, 24, 39, 0.08);
+}
+
+.page-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #111827;
+}
+
+.page-sub {
+    font-size: 12px;
+    color: #525b6b;
+}
+
+.card {
+    background-color: #ffffff;
+    border: 1px solid #dfe3ea;
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 3px rgba(17, 24, 39, 0.04);
+}
+
+.card-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #525b6b;
+    letter-spacing: 0.5px;
+}
+
+.kpi-card {
+    background-color: #ffffff;
+    border: 1px solid #dfe3ea;
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+}
+
+.kpi-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #525b6b;
+}
+
+.kpi-value {
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+    font-size: 17px;
+    font-weight: 700;
+    color: #111827;
+}
+
+.kpi-meta {
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+    font-size: 11px;
+    color: #525b6b;
+}
+
+.mono {
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+}
+
+.temp-cool { color: #059669; }
+.temp-warm { color: #d97706; }
+.temp-hot  { color: #dc2626; }
+
+.seg-btn {
+    background-image: none;
+    background-color: #f3f4f6;
+    color: #1f2937;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 600;
+    box-shadow: none;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.seg-btn:hover {
+    background-color: #e5e7eb;
+}
+
+.seg-btn.active-mode {
+    background-color: #d91e36;
+    border-color: #b9162b;
+    color: #ffffff;
+}
+
+.btn-primary {
+    background-image: none;
+    background-color: #d91e36;
+    border: 1px solid #b9162b;
+    color: #ffffff;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 600;
+    box-shadow: none;
+}
+
+.btn-primary:hover {
+    background-color: #be182d;
+}
+
+.btn-subtle {
+    background-image: none;
+    background-color: #f3f4f6;
+    border: 1px solid #d1d5db;
+    color: #1f2937;
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-weight: 500;
+    box-shadow: none;
+}
+
+.btn-subtle:hover {
+    background-color: #e5e7eb;
+}
+
+entry {
+    background-color: #f9fafb;
+    color: #111827;
+    border: 1px solid #cfd5df;
+    border-radius: 8px;
+    padding: 6px 10px;
+}
+
+entry:focus {
+    border-color: #d91e36;
+    box-shadow: 0 0 0 2px rgba(217, 30, 54, 0.20);
+}
+
+combobox button {
+    background-image: none;
+    background-color: #f9fafb;
+    color: #111827;
+    border: 1px solid #cfd5df;
+    border-radius: 8px;
+    padding: 5px 10px;
+}
+
+scale trough {
+    background-color: #dfe3ea;
+    border-radius: 6px;
+    min-height: 6px;
+}
+
+scale highlight {
+    background-color: #d91e36;
+    border-radius: 6px;
+}
+
+scale slider {
+    background-color: #ffffff;
+    border: 2px solid #d91e36;
+    border-radius: 999px;
+    min-width: 14px;
+    min-height: 14px;
+}
+
+progressbar trough {
+    background-color: #e5e7eb;
+    border-radius: 6px;
+    min-height: 8px;
+}
+
+progressbar progress {
+    background-color: #059669;
+    border-radius: 6px;
+}
+
+switch {
+    background-image: none;
+    background-color: #cbd5e1;
+    border: 1px solid #b6c2d1;
+    border-radius: 999px;
+    min-width: 42px;
+    min-height: 22px;
+    color: transparent;
+}
+
+switch:checked {
+    background-color: #d91e36;
+    border-color: #b9162b;
+}
+
+switch slider {
+    background-image: none;
+    background-color: #ffffff;
+    border-radius: 999px;
+    min-width: 18px;
+    min-height: 18px;
+    margin: 2px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.status-pill {
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background-color: #f3f4f6;
+    color: #374151;
+}
+
+.status-ok  { color: #059669; }
+.status-err { color: #dc2626; }
+
+.daemon-foot {
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+    font-size: 10px;
+    color: #525b6b;
+}
