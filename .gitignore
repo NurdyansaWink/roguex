@@ -361,3 +361,12 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Local agent memory & intermediate deb staging directories
+HANDOFF.md
+progress.md
+linux_port/deb-build/roguex_1.2.0_amd64*
+linux_port/deb-build/roguex_2.0.0_amd64*
+roguex_1.2.0_amd64.deb
+roguex_2.0.0_amd64.deb
+roguex_2.1.0_amd64.deb

@@ -1,246 +1,123 @@
-<p align="center">
-  <img src="linux_port/assets/ROGueX.png" alt="RogueX Logo" width="200"/>
-</p>
+# RogueX
 
-<h1 align="center">RogueX</h1>
-<h3 align="center">🎮 Control Center for ASUS ROG Laptops on Linux</h3>
+Native C++17 / GTK3 hardware control center for ASUS ROG laptops on Linux.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-blue?logo=linux" alt="Platform"/>
-  <img src="https://img.shields.io/badge/Language-C++-00599C?logo=cplusplus" alt="Language"/>
-  <img src="https://img.shields.io/badge/GTK-3.0-4A86CF?logo=gnome" alt="GTK"/>
-  <img src="https://img.shields.io/github/license/NurdyansaWink/roguex" alt="License"/>
-  <img src="https://img.shields.io/github/v/release/NurdyansaWink/roguex?include_prereleases" alt="Release"/>
-</p>
+RogueX v2.1.1 operates in **Full Standalone (Auto-Hybrid)** mode: every core feature runs directly against Linux kernel interfaces (`asus-nb-wmi`, `hwmon`, `/dev/hidraw*`, and `usbfs`) with **zero `asusd` or `asusctl` installation required**. If `asusd` is already running on a machine, RogueX automatically cooperates via `asusctl` to avoid USB contention.
 
-<p align="center">
-  <a href="#-features">Features</a> •
-  <a href="#-installation">Installation</a> •
-  <a href="#-usage">Usage</a> •
-  <a href="#-screenshots">Screenshots</a> •
-  <a href="#-contributing">Contributing</a>
-</p>
+## Architecture
 
----
+```mermaid
+flowchart LR
+    UI["RogueX GTK3 + Cairo UI"] --> Router{"Auto-Hybrid Router"}
+    Router -->|"asusd active"| Asusd["asusctl / D-Bus"]
+    Router -->|"Standalone (no asusd)"| Native["Native Kernel & USB Drivers"]
+    Native --> WMI["asus-nb-wmi / platform_profile / BAT0"]
+    Native --> Hwmon["hwmon asus_custom_fan_curve"]
+    Native --> Hid["/dev/hidraw* Aura RGB 0x0B05:0x5D"]
+    Native --> Usb["hidraw / usbfs AniMe Matrix 0x0B05:0x193B"]
+```
 
-## 📖 About
+## Features
 
-**RogueX** is a lightweight, native GTK3/C++ utility designed to manage your ASUS ROG laptop's hardware features on Linux. It serves as a modern GUI frontend for `asusctl` and `supergfxctl`, providing a seamless experience similar to Armoury Crate — but **faster** and **lighter**.
+| Feature | Standalone Backend (No `asusd`) | Hybrid Backend (`asusd` Active) |
+|---|---|---|
+| Performance Profiles (Silent / Balanced / Turbo) | `/sys/firmware/acpi/platform_profile` + `asus-nb-wmi` | `asusctl profile -P` |
+| Interactive 8-Point Custom Fan Curves | `hwmon` (`asus_custom_fan_curve` sysfs) | `asusctl fan-curve` |
+| Battery Charge Limit (40-100%) | `BAT*/charge_control_end_threshold` | `BAT*/charge_control_end_threshold` |
+| One-Shot 100% Charge + Auto-Restore | Native battery telemetry watcher | `asusctl -o` |
+| Keyboard Brightness & Aura RGB | Direct `/dev/hidraw*` (`0x0B05`, Report ID `0x5D`) | `asusctl aura` |
+| AniMe Matrix Studio (Text, GIF, Image, Built-ins) | Direct USB `0x0B05:0x193B` (640-byte `0x5E` packets, in-RAM streaming) | `asusctl anime` |
+| Display Refresh Rate & Brightness | `xrandr` + Cinnamon D-Bus / `backlight` sysfs | `xrandr` + Cinnamon D-Bus / `backlight` sysfs |
+| GPU Mode Switcher (Optional) | `prime-select`, `envycontrol`, or `supergfxctl` | `supergfxctl` / `envycontrol` / `prime-select` |
+| Boot Restore & Tray Automation | `--minimized` + XDG autostart (`~/.config/autostart/roguex.desktop`) | Same |
 
-> 💡 Originally forked from G-Helper, RogueX is a complete Linux-native rewrite with enhanced features and modern UI.
+## Performance Benchmarks
 
----
+Measured on **ASUS ROG Zephyrus G14 GA401II** (Ryzen 7 4800HS, GTX 1650 Ti, Linux Mint 22.3, Kernel `6.8.0-124-generic`, X11 Cinnamon):
 
-## ✨ Features
+| Workload | Legacy Polling | RogueX v2.1.1 |
+|---|---|---|
+| Display refresh rate check in 2.5s telemetry loop | `2x xrandr --query` (`15.4 ms` + X11 RandR probe stutter) | `0x` (cached via `xrandr --current`) |
+| Auto Game Mode 6-process check | `6x pgrep -x` (`~234 ms` blocking) | Native `/proc/*/comm` scan (`11.5 ms`, `0` forks) |
+| NVIDIA dGPU temperature polling | Sync `nvidia-smi` (`42 ms` blocking every 2.5s) | Async worker every `~7.5s` (visible & dGPU active only) |
+| Idle CPU usage while hidden in System Tray (3s delta) | Continuous polling + 5 subprocesses | `0.0 ms` (`0.00%` CPU), `0` subprocesses |
 
-| Feature | Description |
-|---------|-------------|
-| 🚀 **Fan Profiles** | Switch between Silent, Balanced, and Turbo modes |
-| 🌀 **Custom Fan Curves** | Visual editor with 8 temperature point sliders |
-| 🎮 **GPU Mode Switcher** | Toggle Integrated, Hybrid, and VFIO modes |
-| 🎹 **Lighting Control** | Keyboard brightness and RGB mode control |
-| 🔋 **Battery Management** | Set charge limits (60-100%) to prolong battery health |
-| 🖥️ **Display Control** | Switch screen refresh rates (60Hz / 120Hz / Auto) |
-| 📊 **System Monitoring** | Real-time CPU/GPU temperature display |
-| 🎬 **Anime Matrix** | Control ROG Anime Matrix display (if equipped) |
-| 🧹 **System Tools** | Trash, thumbnail, and apt cache cleaner |
-| ⚡ **Auto-Optimize** | Automatic optimization when on battery/charger |
-| 🎮 **Auto Game Mode** | Switch to Turbo when games are detected |
-| 🔄 **Auto-Update** | Built-in GitHub update checker |
-| ⌨️ **Fn Key Support** | ACPI handler for Fn+F5 fan cycling |
+## Requirements
 
----
+- **Linux Kernel:** 5.15+ (6.1+ recommended for `asus_custom_fan_curve` and `platform_profile`).
+- **Runtime Dependency:** `libgtkmm-3.0-1v5` (or `libgtkmm-3.0-1t64` on Ubuntu 24.04 / Linux Mint 22+).
+- **Optional:** `imagemagick` (for custom image/GIF decoding on AniMe Matrix), `acpid` (for Fn+F5 and ROG hardware hotkeys), `supergfxctl` / `envycontrol` / `prime-select` (for GPU mode switching).
+- **`asusd` / `asusctl`:** Not required.
 
-## 📋 Requirements
+## Installation
 
-### System Requirements
-- **Linux Kernel**: 5.10+ (Recommended: 6.1+ for ROG laptops)
-- **Desktop**: GNOME, KDE, XFCE, or any GTK3-compatible environment
-
-### Dependencies
-| Package | Purpose |
-|---------|---------|
-| `asusctl` | ASUS laptop control backend |
-| `supergfxctl` | GPU switching (optional) |
-| `libgtkmm-3.0-dev` | GTK3 C++ bindings |
-| `build-essential` | Compiler toolchain |
-| `acpid` | Fn key support (optional) |
-
----
-
-## 📥 Installation
-
-### Option 1: Download .deb Package (Recommended)
+### Option 1: Debian / Ubuntu / Linux Mint / Pop!_OS Package
 
 ```bash
-# Download the latest .deb package
-wget https://github.com/NurdyansaWink/roguex/raw/main/roguex_1.0.0_amd64.deb
-
-# Install
-sudo dpkg -i roguex_1.0.0_amd64.deb
-
-# Fix any missing dependencies
-sudo apt install -f
+sudo apt install ./roguex_2.1.1_amd64.deb
 ```
+
+The package automatically installs:
+- `/usr/local/bin/roguex` and `/usr/local/bin/roguex-acpi.sh`
+- `/etc/udev/rules.d/99-roguex.rules` (non-root permissions for WMI, `hwmon` fan curves, Aura `hidraw`, and AniMe USB `0x193B`)
+- Desktop launcher and Light/Dark GTK3 CSS themes in `/usr/local/share/roguex/`
 
 ### Option 2: Build from Source
 
 ```bash
-# 1. Install build dependencies
 sudo apt update
-sudo apt install build-essential libgtkmm-3.0-dev git
-
-# 2. Clone repository
-git clone https://github.com/NurdyansaWink/roguex.git
-cd roguex/linux_port
-
-# 3. Compile and install
+sudo apt install build-essential libgtkmm-3.0-dev pkg-config
+cd linux_port
 sudo ./install.sh
 ```
 
-### ASUS Linux Tools (Required)
+## Usage
 
-RogueX relies on `asusctl` for advanced features like **Anime Matrix**, **Custom Fan Curves**, and **RGB Modes**.
-Basic features (Fan Profiles, Charge Limit) *may* work without it, but it is **highly recommended**.
+### GUI & Autostart
 
-1. **Install asusctl & supergfxctl**: Follow the guide at [asus-linux.org](https://asus-linux.org/guides/arch-guide/)
-2. **Enable Services**:
-   ```bash
-   sudo systemctl enable --now asusd
-   # If using supergfxctl:
-   sudo systemctl enable --now supergfxd
-   ```
-
-### Post-Installation (Optional)
-
-For Fn+F5 key support:
 ```bash
-sudo apt install acpid
-sudo systemctl enable --now acpid
-sudo ./install.sh  # Re-run to install ACPI handler
+roguex                   # Launch GUI
+roguex --minimized       # Start in system tray and restore saved hardware state
+roguex --standalone      # Force Native Standalone backend even if asusd is installed
+roguex --theme dark      # Force Dark or Light theme on startup
 ```
 
----
+### CLI
 
-## 🚀 Usage
-
-### GUI Mode
-Launch **RogueX** from your application menu or run:
 ```bash
-roguex
+roguex --status                        # Show active backend & detected native hardware
+roguex --toggle-fan                    # Cycle Silent -> Balanced -> Turbo
+roguex --battery                       # Print battery power and health telemetry
+roguex --anime-text "ROG G14"          # Stream scrolling text to AniMe Matrix
+roguex --anime-text "ROG" --static     # Display centered static text on AniMe Matrix
 ```
 
-### CLI Mode
-```bash
-roguex --help          # Show available options
-roguex --toggle-fan    # Cycle fan modes (Silent → Balanced → Turbo)
-roguex --battery       # Display battery stats
-```
+## Project Structure
 
-### Keyboard Shortcuts (with ACPID)
-| Key | Action |
-|-----|--------|
-| `Fn + F5` | Cycle fan modes |
-| `ROG Key` | Launch/focus RogueX |
-
----
-
-## 📸 Screenshots
-
-<table>
-  <tr>
-    <td align="center"><b>Dashboard</b></td>
-    <td align="center"><b>Display</b></td>
-    <td align="center"><b>Lighting</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/dashboard.png" width="280"/></td>
-    <td><img src="docs/screenshots/display.png" width="280"/></td>
-    <td><img src="docs/screenshots/lighting.png" width="280"/></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Tools</b></td>
-    <td align="center"><b>Settings</b></td>
-    <td align="center"><b>About</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/tools.png" width="280"/></td>
-    <td><img src="docs/screenshots/settings.png" width="280"/></td>
-    <td><img src="docs/screenshots/about.png" width="280"/></td>
-  </tr>
-</table>
-
----
-
-## 🏗️ Project Structure
-
-```
+```text
 linux_port/
 ├── src/
-│   ├── main.cpp          # Entry point
-│   ├── MainWindow.cpp    # Main UI implementation
-│   ├── MainWindow.h      # UI declarations
-│   ├── AsusWMI.cpp/h     # WMI interface
-│   ├── SystemCmd.cpp/h   # System commands
-│   └── Config.cpp/h      # Configuration manager
-├── assets/
-│   ├── ROGueX.png        # Logo
-│   ├── icon.png          # App icon
-│   └── branding.png      # Branding image
-├── Makefile              # Build configuration
-├── install.sh            # Installation script
-├── roguex.desktop        # Desktop entry
-├── 99-roguex.rules       # Udev permission rules
-├── roguex-acpi.sh        # Fn key handler script
-└── roguex-acpi-event     # ACPID event config
+│   ├── main.cpp                  # CLI flags, single-instance Gtk::Application, --minimized
+│   ├── MainWindow.{h,cpp}        # 5-page sidebar UI, tray lifecycle, boot restore
+│   ├── TelemetryWidgets.{h,cpp}  # Cairo fan curve editor, thermal sparkline, AniMe preview
+│   ├── NativeAsusUsb.{h,cpp}     # Direct Linux hidraw Aura RGB & USB/usbfs AniMe Matrix
+│   ├── AnimeTextRenderer.{h,cpp} # 5x7 bitmap font, GA401 diagonal mask, GIF89a encoder
+│   ├── AsusWMI.{h,cpp}           # WMI, platform_profile, hwmon fan curves, sensors, battery
+│   ├── SystemCmd.{h,cpp}         # Auto-Hybrid router, multi-GPU switcher, maintenance tools
+│   └── Config.{h,cpp}            # XDG config store (~/.config/roguex/config.ini)
+├── assets/                       # Icons, Light/Dark CSS themes
+├── 99-roguex.rules               # Non-root udev rules (WMI, hwmon, hidraw, USB 0b05:193b)
+├── roguex-acpi.sh                # Auto-Hybrid Fn+F5 & ROG key handler
+├── roguex-autostart.desktop      # Tray autostart entry
+├── Makefile
+└── install.sh
 ```
 
----
+## License
 
-## 🤝 Contributing
+Licensed under the GPL-3.0 License. See [LICENSE](LICENSE).
 
-Contributions are welcome! Here's how you can help:
+## Credits
 
-1. 🍴 Fork the repository
-2. 🌿 Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. 💾 Commit your changes (`git commit -m 'Add amazing feature'`)
-4. 📤 Push to the branch (`git push origin feature/amazing-feature`)
-5. 🔃 Open a Pull Request
-
----
-
-## 💖 Support the Project
-
-If you find RogueX useful, consider supporting the developer:
-
-<p align="center">
-  <a href="https://paypal.me/nurdyansa">
-    <img src="assets/paypal.png" alt="Donate via PayPal" width="150"/>
-  </a>
-</p>
-
-<p align="center">
-  <a href="https://paypal.me/nurdyansa">
-    <img src="https://img.shields.io/badge/Donate-PayPal-blue?logo=paypal" alt="Donate"/>
-  </a>
-</p>
-
----
-
-## 📜 License
-
-This project is licensed under the **GPL-3.0 License** - see the [LICENSE](../LICENSE) file for details.
-
----
-
-## 🙏 Credits
-
-- **Author**: [Nurdyansa](mailto:nurdyansa@gmail.com)
-- **Backend Tools**: [asus-linux.org](https://asus-linux.org)
-- **Original Inspiration**: [G-Helper](https://github.com/seerge/g-helper) (Windows)
-
----
-
-<p align="center">
-  Made with ❤️ for the ASUS ROG Linux Community
-</p>
+- **Author:** Nurdyansa (`nurdyansa@gmail.com`)
+- **Hardware Protocol Reference:** [G-Helper](https://github.com/seerge/g-helper) and [asus-linux](https://asus-linux.org)
